@@ -1,7 +1,7 @@
 #!/bin/bash
 # V emulátore: nainštaluje, spustí, ťukne na Káva a na Displej, uloží obrázky a chyby
 cd "$(dirname "$0")"; S=out/skuska; mkdir -p $S; P=sk.dzairo.kavovar
-adb install -r out/Kavovar.apk; adb logcat -c; adb shell am start -W -n $P/.Hlavna; sleep 12; adb exec-out screencap -p > $S/1.png
+adb shell settings put global hide_error_dialogs 1; adb shell am force-stop com.google.android.apps.nexuslauncher; adb install -r out/Kavovar.apk; adb logcat -c; adb shell am start -W -n $P/.Hlavna; sleep 12; adb exec-out screencap -p > $S/1.png
 adb shell wm size; adb shell wm density
 tuk() { adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull -q /sdcard/u.xml $S/u.xml; python3 - "$1" <<'Q'
 import re,sys,subprocess
