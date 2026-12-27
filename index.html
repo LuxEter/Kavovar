@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulátor kávovaru</title>
+<meta name="claude:search" content="Simulátor kávovaru do mobilu. Vyberieš počet zrniek a ťukneš na kávu, dve kávy, čaj, preplach alebo vypnutie, nakreslený kávovar odohrá celý cyklus podľa nameraných časov. Hrá k tomu skutočný zvuk mletia, čerpadla a piestu. Odchýlka v percentách sa dá nastaviť. V režime Senzor telefón položený na kávovare meria skutočné chvenie. Veľké ikony, čierny kávovar na karamelovom pozadí.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#24140c;--scene:#e9b26a;--wall:#dc9c4c;--tile:#f3ebe4;--dim:#6d584c;--ok:#1d6b45;--nad:#24140c;--dark:#24140c;--hot:#c8371f}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1b110c;--ink:#fbeee0;--scene:#7a4a22;--wall:#653a18;--tile:#33221a;--dim:#c6ad9c;--ok:#7fd6a5;--nad:#fff3e4;}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1b110c;--ink:#fbeee0;--scene:#7a4a22;--wall:#653a18;--tile:#33221a;--dim:#c6ad9c;--ok:#7fd6a5;--nad:#fff3e4;}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Barlow,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+main,.top,.scene>svg{max-width:560px;margin-inline:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.scene{background:linear-gradient(var(--scene) 0 82%,var(--wall) 82%);color:var(--dark)}
+.top{display:flex;align-items:center;gap:8px;padding:10px 16px 0}.top h1{font-size:22px;line-height:1.05;margin:0;flex:1;color:var(--nad)}
+.top button{height:44px;border-radius:22px;background:#24140c;color:#fff3e4;padding:0 16px;font-weight:600;display:flex;align-items:center;gap:8px}
+.top i{width:10px;height:10px;border-radius:50%;background:#ef6a4f}.top .on i{background:#5fd394}.top .i{width:44px;padding:0;justify-content:center}
+.scene>svg{display:block;width:100%;height:auto;max-height:42vh}
+.rez{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:10px auto 6px;padding:4px;border-radius:16px;background:#24140c;max-width:528px;width:calc(100% - 32px)}.rez button{height:44px;border-radius:12px;background:none;color:#e6cdb4;font-weight:600}.rez [aria-pressed=true]{background:#fff3e4;color:#24140c}
+.gr{max-width:528px;width:calc(100% - 32px);margin:6px auto 0;padding:14px;background:#120b08;border-radius:18px;color:#fff3e4}.gl{display:flex;justify-content:space-between;align-items:baseline;font-size:26px;line-height:1.1}.gl span{font-weight:700;font-variant-numeric:tabular-nums}#cv{display:block;width:100%;height:24vh;min-height:130px;margin:10px 0 8px}.kl{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;font-weight:600}.sen .scene{padding-bottom:16px}
+.sen #obr,.sen .sim,body:not(.sen) .gr,body:not(.sen) .sn{display:none!important}
+.tr{animation:tr .09s linear infinite alternate}@keyframes tr{from{transform:translateX(-.9px)}to{transform:translateX(.9px)}}
+.fl{stroke-dasharray:7 3;animation:fl .25s linear infinite}@keyframes fl{to{stroke-dashoffset:-10}}
+.st{animation:st 2.4s ease-in-out infinite}@keyframes st{50%{transform:translateY(-5px);opacity:.35}}
+</style>
+<div class="scene">
+<div class="top"><h1>Kávovar</h1><button id="bt"><i></i><span id="bts">Displej</span></button><button id="zvb" class="i" aria-label="Zvuk"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path id="zvi"/></svg></button><button id="set" class="i" aria-label="Nastavenie"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></div>
+<div class="rez" id="rez" role="group" aria-label="Režim"><button data-v="0">Simulátor</button><button data-v="1">Senzor</button></div>
+<div class="gr" id="gr"><div class="gl"><b id="ss">Ticho</b><span id="sm">0 mg</span></div><canvas id="cv"></canvas><div class="kl"><span style="color:#e9b26a">mlynček</span><span style="color:#8fd0ee">čerpadlo</span><span style="color:#ff8a70">piest</span><span style="color:#b9aca4">iné chvenie</span></div></div>
+<svg id="obr" viewBox="0 0 360 250" role="img" aria-label="Nakreslený kávovar">
+<defs><linearGradient id="g" x1="0" x2="1"><stop stop-color="#4a4442"/><stop offset=".3" stop-color="#2a2524"/><stop offset="1" stop-color="#171312"/></linearGradient><linearGradient id="s" x1="0" x2="1"><stop stop-color="#f4f1ee"/><stop offset="1" stop-color="#a9a29d"/></linearGradient><clipPath id="cu"><path d="M154 178h52l-5 32q-1 6-7 6h-28q-6 0-7-6z"/></clipPath></defs>
+<ellipse cx="184" cy="234" rx="128" ry="9" fill="#24140c" opacity=".28"/>
+<g id="stroj">
+<path d="M112 12h136l10 22H102z" fill="#8c5a2e" opacity=".55"/><g id="zrna" fill="#4a2411"></g><path d="M112 12h136l10 22H102z" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
+<rect x="84" y="32" width="192" height="200" rx="16" fill="url(#g)"/><path d="M100 34h160" stroke="#fff" stroke-opacity=".25" stroke-width="2" stroke-linecap="round"/>
+<rect x="104" y="48" width="152" height="54" rx="9" fill="#0b0908"/><text id="d1" x="180" y="73" text-anchor="middle" font-size="18" font-weight="700" fill="#ffd9a0"></text><text id="d2" x="180" y="92" text-anchor="middle" font-size="13" font-weight="600" fill="#e8b98a"></text>
+<path d="M112 116h136v104H112z" fill="#0f0c0b"/><path d="M112 116h136v14H112z" fill="#000" opacity=".5"/>
+<g id="hl"><rect x="148" y="112" width="64" height="30" rx="7" fill="url(#s)"/><rect x="160" y="140" width="9" height="11" rx="2" fill="#7d7672"/><rect x="191" y="140" width="9" height="11" rx="2" fill="#7d7672"/></g>
+<g id="prud" fill="none" stroke-width="4" stroke-linecap="round"></g>
+<g id="nad"></g>
+<rect x="104" y="216" width="152" height="12" rx="4" fill="url(#s)"/><path d="M116 222h128" stroke="#5d5652" stroke-width="2" stroke-dasharray="8 5"/>
+</g></svg></div>
+<style>
+main{padding:12px 16px 28px;display:grid;gap:12px}
+#stav{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:22px;font-weight:700;line-height:1.15}#stav b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:10px;border-radius:5px;background:var(--tile);overflow:hidden;margin-top:-4px}.bar i{display:block;height:100%;width:0;background:var(--hot)}
+.z{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--tile);border-radius:18px;padding:6px}
+.z button{height:56px;border-radius:13px;background:none;display:flex;align-items:center;justify-content:center;gap:5px;color:var(--dim)}.z [aria-pressed=true]{--tile:#7b3f1d;background:#7b3f1d;color:#fff3e4}
+.b{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.b button{background:var(--tile);border-radius:18px;padding:12px 4px 10px;min-height:108px;font-weight:600;font-size:16px;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
+.b svg{width:50px;height:50px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.b .k{background:#24140c;color:#ffe2bd}:root[data-theme=dark] .b .k{background:#e9b26a;color:#24140c}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .b .k{background:#e9b26a;color:#24140c}}
+.b .x{background:var(--hot);color:#fff}.b button:disabled{opacity:.32;cursor:default}.b button:active:not(:disabled){transform:scale(.97)}
+h2{font-size:18px;margin:6px 0 0;line-height:1.2}ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--tile)}li span:last-child{color:var(--dim);text-align:end}
+</style>
+<main>
+<div class="sim" style="display:grid;gap:12px">
+<div id="stav" aria-live="polite"><span id="co">Pripravený</span><b id="zo"></b></div><div class="bar"><i id="pr"></i></div>
+<div class="z" id="z" role="group" aria-label="Počet zrniek"></div>
+<div class="b" id="b"></div>
+<h2>Čo mal displej zistiť</h2><ul id="hi"></ul></div>
+<div class="sn" style="display:grid;gap:12px">
+<ul><li><span>Meraní za sekundu</span><span id="shz">čakám</span></li><li><span>Čerpadlo (50 Hz)</span><span id="s50"></span></li><li><span>Tón piestu</span><span id="sto"></span></li><li><span>Snímač</span><span id="sna"></span></li></ul>
+<div class="r"><span>Sila chvenia</span><span id="szt"></span></div>
+<div class="tri"><button id="sz1">Slabšie</button><button id="sz2">Silnejšie</button><button id="szm">Podľa mletia</button></div>
+<div class="r">Displeju posiela</div><div class="two ob"><button data-v="1">Obálku</button><button data-v="0">Podrobne</button></div>
+<button class="full" id="nah">Nahrať meranie</button><button class="full dr" id="pos" disabled>Poslať meranie</button>
+<p class="rad">Polož telefón na kávovar, vypni vibrovanie a pri meraní sa ho nedotýkaj. Displej dostáva to isté, čo vidíš tu.</p></div>
+</main>
+<style>
+dialog{border:0;padding:20px 18px 24px;background:var(--bg);color:var(--ink);width:100%;max-width:560px;margin:auto auto 0;border-radius:24px 24px 0 0;max-height:88vh;overflow:auto}dialog::backdrop{background:#0009}
+dialog h2{font-size:22px;margin:0 0 14px}dialog p{margin:4px 0 16px;color:var(--dim)}.r{display:flex;justify-content:space-between;font-weight:600}input[type=range]{width:100%;height:44px;accent-color:var(--hot);margin:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 4px}.two button{min-height:52px;border-radius:14px;background:var(--tile);font-weight:600;padding:6px}.two [aria-pressed=true]{background:#7b3f1d;color:#fff3e4}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tri button{min-height:48px;border-radius:14px;background:var(--tile);font-weight:600;padding:4px}.dr{background:var(--tile)!important;color:var(--ink)!important;margin-top:0!important}.dr:disabled{opacity:.4}.full.on{background:var(--hot)}.rad{margin:0;color:var(--dim)}#szm.on{background:#7b3f1d;color:#fff3e4}
+.full{width:100%;min-height:54px;border-radius:14px;background:#24140c;color:#fff3e4;font-weight:700;font-size:17px;margin-top:16px}
+#toast{position:fixed;left:16px;right:16px;top:8px;pointer-events:none;z-index:9;max-width:528px;margin:auto;background:#24140c;color:#fff3e4;border-radius:16px;padding:14px 18px;font-weight:600;box-shadow:0 0 0 2px #e9b26a}#toast:empty{display:none}
+</style>
+<dialog id="dl"><h2>Nastavenie</h2>
+<div class="r"><label for="od">Náhodná odchýlka</label><span id="odt"></span></div><input id="od" type="range" min="0" max="20" step="1"><p id="odp"></p>
+<div class="r">Rýchlosť</div><div class="two" id="ry"><button data-v="0">Ako naozaj</button><button data-v="1">Skrátene</button></div><p>Skrátene je na predvádzanie: káva asi 30 s namiesto 55 s. Mletie ostáva celé.</p>
+<div class="r">Displeju posiela</div><div class="two ob"><button data-v="1">Obálku</button><button data-v="0">Podrobne</button></div><p>Obálka je nový senzor: pošle len začiatok, dĺžku, silu a tón. Podrobne je na učenie, 20 hodnôt za sekundu.</p>
+<div class="r">Zvláštne situácie</div><div class="two" id="zv"><button data-k="voda">Chýba voda</button><button data-k="buch">Buchnutie</button></div><p>Pomelie, ale nenaleje. Buchnutie displej nesmie započítať.</p>
+<button class="full" id="zav">Hotovo</button></dialog>
+<div id="toast" role="status"></div>
+<script id="motor">
+// Motor simulátora: čo kávovar robí a aké chvenie pritom má. Bez obrazovky, skúša sa v tools/test_mobil.sh.
+const T='t',M='m',C='c',P='p',B='b',H='h',D='d',R='r';        // ticho, mlynček, čerpadlo, piest, buchnutie, syčanie tlaku, vyhodenie koláčika, prskanie pary po čaji
+const MLETIE={1:7.15,2:8.0,3:8.35};                       // s, z nahrávok: 2 zrnká 1,12x, 3 zrnká 1,17x
+const kavaN=z=>[[P,2.8],[M,MLETIE[z]],[T,.1],[C,6.8],[T,1.5],[P,1.4],[C,3],[T,1.9],[C,8.4],[T,10.9],[P,1.4],[H,7.9],[P,1.3],[T,.7],[D,.5]];
+const kavaS=z=>[[P,1.2],[M,MLETIE[z]],[T,.1],[C,4],[T,.8],[C,8],[T,1.2],[P,1.2],[H,2.2],[P,1.2],[T,.5],[D,.5]];
+const PREN=[[P,2.7],[C,7.2],[T,7.8],[P,1.4],[C,9],[T,14],[P,1.4],[H,7],[T,13],[P,1.3],[T,.7],[D,.5]],PRES=[[P,1.2],[C,6],[T,1],[P,1.2],[H,2.2],[P,1.2],[T,.5],[D,.5]];
+const PLAN={
+ kava:{n:'Káva',f:(z,s)=>s?kavaS(z):kavaN(z)},
+ dve:{n:'2x káva',f:(z,s)=>{const k=s?kavaS(z):kavaN(z);return [...k,[T,1],...k]}},
+ caj:{n:'Čaj',f:(z,s)=>s?[[P,1.2],[T,1],[C,30],[R,3],[P,3.8]]:[[P,1.5],[T,5.9],[C,55.5],[R,16],[T,11],[P,5.7]]},
+ prep:{n:'Preplach',f:(z,s)=>s?PRES:PREN},
+ vyp:{n:'Vypnutie s preplachom',f:(z,s)=>s?PRES:PREN},
+ voda:{n:'Chýba voda',f:z=>[[P,1.5],[T,.6],[M,MLETIE[z]],[T,1],[P,1]]},
+ buch:{n:'Buchnutie',f:()=>[[B,.3],[T,.5],[B,.2],[T,.8],[B,.4]]}};
+function priprav(k,z,odch,skr,r=Math.random){             // odch v %, každý krok má svoju náhodnú odchýlku
+  const h=()=>1+(r()*2-1)*odch/100;let t=0;
+  const kroky=PLAN[k].f(z,skr).map(([d,s])=>{const o={d,od:t,s:s*h(),a:h()};t+=o.s;return o});
+  return {k,z,kroky,spolu:t,mletie:kroky.filter(x=>x.d==M).map(x=>x.s)};
+}
+const krokV=(p,t)=>p.kroky.find(x=>t<x.od+x.s)||null;
+// hodnoty, aké by poslal skutočný senzor: chvenie v mg, podiel 50 Hz, podiel tónu piestu (118 a 354 Hz)
+const HOD={t:[4,.1,.1],m:[230,.12,.1],c:[125,.9,.05],p:[44,.1,.88],b:[48,.15,.15],h:[8,.1,.1],d:[55,.15,.15],r:[8,.1,.1]};
+function snimka(p,t,r=Math.random){const x=p&&krokV(p,t),h=HOD[x?x.d:T],n=(v,o)=>v*(1+(r()*2-1)*o);return {mg:n(h[0],.12)*(x?x.a:1),p50:Math.min(1,n(h[1],.05)),ton:Math.min(1,n(h[2],.05))}}
+// to isté pravidlo a vyhladenie ako VibStav::hodnota v displeji; v aplikácii len na zobrazenie
+class Stav{constructor(){this.h=[];this.g=[];this.o=[]}daj(mg,p50,ton){let t=mg<14?0:p50>.45&&mg>60?3:mg>=110?2:ton>.55?4:1;this.g.push(mg);if(this.g.length>9)this.g.shift();
+  let lo=1e9,su=0,hl=false;for(const x of this.g){hl=hl||x>=60;if(hl)lo=Math.min(lo,x);su+=x}if(t==2&&lo<.35*su/9&&lo<60)t=1;
+  this.o.push(t==2?ton:-1);if(this.o.length>9)this.o.shift();const oo=this.o.filter(x=>x>=0);if(t==2&&oo.reduce((a,b)=>a+b,0)<.085*oo.length)t=1;
+  this.h.push(t);if(this.h.length>9)this.h.shift();const r=[0,0,0,0,0];for(const x of this.h)r[x]++;return r.indexOf(Math.max(...r))}}
+// Správa sa ako budúci bezdrôtový senzor (src/cidlo.h, PROTOKOL_Senzor.md): v tichu spí, posiela len zmeny činnosti. daj() raz za 50 ms, vráti balík alebo null.
+class Obalka{constructor(){this.por=0;this.hore=false;this.typ=0;this.od=99}
+  nula(){this.dl=0;this.m=this.a=this.b=0}
+  bal(t,d){const n=this.dl||1,u=d?[Math.min(65535,Math.round(this.m/n*10)),Math.round(this.a/n*255),Math.round(this.b/n*255)]:[0,0,0],v=new Uint8Array([225,this.por++&255,t,d&255,d>>8,u[0]&255,u[0]>>8,u[1],u[2],255,0]);let x=0;for(const y of v)x^=y;v[10]=x;this.od=0;return new DataView(v.buffer)}
+  daj(s){this.od++;let r=null;
+    if(!this.hore&&s.mg>=14){this.hore=true;this.st=new Stav();this.ti=0;this.nula()}
+    if(this.hore){const t=this.st.daj(s.mg,s.p50,s.ton);if(t!=this.typ){r=this.bal(t,Math.min(65535,this.dl));this.typ=t;this.nula()}
+      this.dl++;this.m+=s.mg;this.a+=s.p50;this.b+=s.ton;this.ti=s.mg<14&&!t?this.ti+1:0;if(this.ti>=40)this.hore=false}
+    return r||(this.od>=(this.hore?40:100)?this.bal(this.typ,0):null)}}
+function paket(por,sn){const v=new DataView(new ArrayBuffer(3+4*sn.length));v.setUint16(0,por&65535,true);v.setUint8(2,sn.length);sn.forEach((s,i)=>{v.setUint16(3+4*i,Math.round(s.mg*10),true);v.setUint8(5+4*i,Math.round(s.p50*255));v.setUint8(6+4*i,Math.round(s.ton*255))});return v}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),cis=(x,d=1)=>x.toFixed(d).replace('.',',');
+let S={z:1,od:3,sk:0,zv:1,rez:0,zo:1,ob:1,hi:[]};try{S={...S,...JSON.parse(localStorage.getItem('kv-sim')||'{}')}}catch(e){}
+const uloz=()=>{try{localStorage.setItem('kv-sim',JSON.stringify(S))}catch(e){}};
+// ---- zvuk: skutočné nahrávky kávovaru v jednom súbore; [začiatok, dĺžka, slučka od, slučka do] ----
+const ZV={"p": [0.2, 2.82, 0.8, 2.5], "m": [3.22, 8.18, 2, 7.9], "c1": [11.6, 6.3, 1.5, 6], "c": [18.1, 4.5, 1, 4.1], "v": [22.8, 8.98, 2, 8.6], "h": [31.98, 7.85, 0, 0], "d": [40.03, 0.73, 0, 0], "t": [40.96, 14.38, 4, 13.6], "s": [55.54, 16.1, 0, 0], "q": [71.84, 5.73, 1, 5.4]};let ac=null,zb=null,hra=[];
+async function zvukNacitaj(){
+  if(!ac){ac=new(self.AudioContext||self.webkitAudioContext)();}ac.resume();
+  if(!zb)zb=await ac.decodeAudioData(await(await fetch('zvuk.mp3')).arrayBuffer());
+}
+function strih(k){const [a,l]=ZV[k],n=Math.round(l*zb.sampleRate),i=Math.round(a*zb.sampleRate),b=ac.createBuffer(1,n,zb.sampleRate);b.copyToChannel(zb.getChannelData(0).subarray(i,i+n),0);return b}
+function hraj(p,od){                                     // celý cyklus sa naplánuje naraz, preto sedí na stotiny
+  const c0=ac.currentTime-od+.03,vo=p.k=='prep'||p.k=='vyp';let prve=true;
+  for(const x of p.kroky){let k={p:'p',m:'m',h:'h',d:'d',b:'d',r:'s'}[x.d];if(x.d=='p'&&x.s>3.2)k='q';if(x.d=='c'){k=p.k=='caj'?'t':vo?'v':prve?'c1':'c';prve=false}if(x.d=='m')prve=true;if(!k||x.od+x.s<=od)continue;
+    const z=ac.createBufferSource(),g=ac.createGain(),[,l,la,lb]=ZV[k],skok=Math.max(0,od-x.od),zac=c0+x.od+skok,kon=c0+x.od+x.s;
+    z.buffer=strih(k);if(lb){z.loop=true;z.loopStart=la;z.loopEnd=lb}
+    if(!lb&&skok>l)continue;g.gain.value=1;const f=x.d=='d'||x.d=='b'?.35:.09;g.gain.setValueAtTime(1,Math.max(zac,kon-(f==.09?.04:0)));g.gain.linearRampToValueAtTime(0,kon+f);
+    z.connect(g).connect(ac.destination);z.start(Math.max(ac.currentTime,zac),lb?(skok<lb?skok:la+(skok-la)%(lb-la)):skok);z.stop(kon+f+.02);hra.push([z,g])}
+}
+function ticho(){for(const [z,g] of hra)try{g.gain.cancelScheduledValues(0);g.gain.setTargetAtTime(0,ac.currentTime,.03);z.stop(ac.currentTime+.2)}catch(e){}hra=[]}
+let ob=new Obalka(),ov=[];const posun=s=>{if(!ch)return;if(S.ob){const v=ob.daj(s);if(v)ov.push(v);if(ov.length>20)ov.shift()}else{fr.push(s);if(fr.length>40)fr.shift()}};
+let p=null,t0=0,vyp=false,ch=null,por=0,fr=[],zam=null,pise=false,tt=0;
+const povedz=s=>{$('toast').textContent=s;clearTimeout(tt);tt=setTimeout(()=>$('toast').textContent='',5000)};
+const zr='<svg width="20" height="26" viewBox="0 0 20 26"><ellipse cx="10" cy="13" rx="8" ry="11.5" fill="currentColor"/><path d="M12 3q-6 6-2 10t-2 10" stroke="var(--tile)" stroke-width="2" fill="none"/></svg>';
+$('z').innerHTML=[1,2,3].map(n=>`<button data-z="${n}" aria-label="${n} ${n>1?'zrnká':'zrnko'}">${zr.repeat(n)}</button>`).join('');
+const IK={kava:'<path d="M9 20h26v10a11 11 0 0 1-11 11h-4A11 11 0 0 1 9 30zM35 23h4a5 5 0 0 1 0 11h-5M17 13q-3-3 0-6M26 13q-3-3 0-6"/>',
+dve:'<path d="M4 24h17v8a8 8 0 0 1-8 8h-1a8 8 0 0 1-8-8zM27 24h17v8a8 8 0 0 1-8 8h-1a8 8 0 0 1-8-8zM12 17q-3-3 0-6M35 17q-3-3 0-6"/>',
+caj:'<path d="M12 14h24l-3 26H15zM13 21h22M27 21v7M23 28h8v7h-8zM27 21q8-10 14-7"/>',
+prep:'<path d="M12 8h24v7H12zM17 21v5M24 21v5M31 21v5M17 32v3M24 32v3M31 32v3M9 41h30"/>',
+vyp:'<path d="M24 6v15M15 11a15 15 0 1 0 18 0"/><path d="M24 25q-5 6-5 8.500a5 5 0 0 0 10 0Q29 31 24 25z" fill="currentColor"/>',zap:'<path d="M24 6v17M15 11a16 16 0 1 0 18 0"/>',stop:'<rect x="13" y="13" width="22" height="22" rx="4" fill="currentColor"/>'};
+const TL=[['kava','Káva','k'],['dve','2x káva','k'],['caj','Čaj',''],['prep','Preplach',''],['vyp','Vypnúť s preplachom',''],['stop','Zastaviť','x']];
+$('b').innerHTML=TL.map(([k,n,c])=>`<button data-k="${k}" class="${c}"><svg viewBox="0 0 48 48">${IK[k]}</svg><span>${n}</span></button>`).join('');
+$('zrna').innerHTML=Array.from({length:22},(_,i)=>`<ellipse cx="${118+i%11*12.4}" cy="${i>10?28:20}" rx="5.500" ry="3.800" transform="rotate(${i*47%180} ${118+i%11*12.4} ${i>10?28:20})"/>`).join('');
+const DEJ={m:'Melie zrnká',c:'Tečie káva',p:'Hýbe sa piest',t:'Prestávka',b:'Buchnutie',h:'Uvoľňuje sa tlak',d:'Vyhodil koláčik',r:'Dobieha para'};
+const cas=()=>(performance.now()-t0)/1000;
+let kl='';
+function kresli(){
+  const t=p?cas():0,x=p&&krokV(p,t),d=x?x.d:null,caj=p&&p.k=='caj',cista=p&&(p.k=='prep'||p.k=='vyp');
+  const co=vyp?'Vypnutý':!p?'Pripravený':d=='c'&&caj?'Tečie horúca voda':d=='c'&&cista?'Preplachuje sa':DEJ[d]||'Prestávka';
+  $('co').textContent=co;$('zo').textContent=p?Math.max(0,Math.ceil(p.spolu-t))+' s':'';$('pr').style.width=(p?Math.min(100,t/p.spolu*100):0)+'%';
+  $('d1').textContent=vyp?'':p?PLAN[p.k].n.replace(' s preplachom',''):'Vyber si';$('d2').textContent=vyp?'':p?(d=='m'?cis(t-x.od)+' s':co):S.z+(S.z>1?' zrnká':' zrnko');
+  let na=0;if(p){let v=0,c=0;for(const k of p.kroky)if(k.d=='c'){c+=k.s;v+=Math.max(0,Math.min(k.s,t-k.od))}na=c?v/c:0;if(p.k=='dve'){na=na*2;if(na>1)na=Math.min(1,na)}}
+  const k2=[d,vyp,p&&p.k,Math.round(na*30)].join();if(k2==kl)return;kl=k2;
+  $('stroj').setAttribute('class',d=='m'||d=='b'?'tr':'');$('hl').style.transform=d=='p'?'translateY(5px)':'';$('hl').style.transition='transform .4s';
+  const f=caj||cista?'#bfe3f2':'#8a4a1c',y=cista?214:206-na*20;
+  $('prud').innerHTML=d=='c'?`<path class="fl" stroke="${f}" d="M164.500 152V${y}M195.500 152V${y}"/>`:'';
+  $('nad').innerHTML=cista||vyp?'':`<g clip-path="url(#cu)"><rect x="150" y="${214-na*30}" width="60" height="40" fill="${caj?'#c98a3a':'#5a2c12'}"/>${na&&!caj?`<rect x="150" y="${213-na*30}" width="60" height="4" fill="#d9964a"/>`:''}</g><path d="M154 178h52l-5 32q-1 6-7 6h-28q-6 0-7-6z" fill="#fff" fill-opacity="${caj?.12:.2}" stroke="#fff" stroke-width="2.500"/><path d="M205 184h6a8 8 0 0 1 0 17h-8" fill="none" stroke="#fff" stroke-width="2.500"/>${na>.9||d=='h'||d=='r'?'<path class="st" d="M172 172q-4-5 0-10M188 172q-4-5 0-10" stroke="#fff" stroke-width="2.500" stroke-linecap="round" fill="none"/>':''}`;
+}
+function tlac(){
+  document.querySelectorAll('#z button').forEach(e=>{e.setAttribute('aria-pressed',e.dataset.z==S.z);e.disabled=!!p});
+  document.querySelectorAll('#b button').forEach(e=>{const k=e.dataset.k;if(k=='vyp'){e.querySelector('span').textContent=vyp?'Zapnúť':'Vypnúť s preplachom';e.querySelector('svg').innerHTML=vyp?IK.zap:IK.vyp}e.disabled=k=='stop'?!p:!!p||(vyp&&k!='vyp')});
+  document.querySelectorAll('#zv button').forEach(e=>e.disabled=!!p||vyp);
+  $('zvi').setAttribute('d',S.zv?'M17 9q2.500 3 0 6M19.500 6.500q4.500 5.500 0 11':'M17 9.500l5 5M22 9.500l-5 5');$('zvb').setAttribute('aria-pressed',!!S.zv);
+  $('odt').textContent=S.od+' %';$('od').value=S.od;const w=MLETIE[1]*S.od/100;
+  $('odp').textContent=!S.od?'Každá káva je rovnaká.':`Mletie 1 zrnka bude ${cis(MLETIE[1]-w)} až ${cis(MLETIE[1]+w)} s. `+(S.od<6?'Displej si môže pomýliť 2 a 3 zrnká.':'Displej si môže pomýliť aj 1 a 2 zrnká.');
+  document.querySelectorAll('#ry button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v==S.sk));
+  $('hi').innerHTML=S.hi.length?S.hi.map(h=>`<li><span>${h[0]}</span><span>${h[1]}</span></li>`).join(''):'<li><span>Zatiaľ nič. Ťukni na kávu.</span></li>';
+}
+async function zvuk(){                                     // zapne sa aj uprostred cyklu
+  ticho();if(!S.zv||!p)return;const q=p;try{await zvukNacitaj();if(p==q&&S.zv){ticho();hraj(p,cas())}}catch(e){povedz('Zvuk sa nepodarilo načítať')}
+}
+const bezZamku=()=>{try{zam&&zam.release()}catch(e){}zam=null};
+function spusti(k){
+  if(p)return;if(k=='vyp'&&vyp){vyp=false;tlac();kresli();return}if(vyp)return;
+  p=priprav(k,S.z,S.od,!!S.sk);t0=performance.now();try{navigator.wakeLock?.request('screen').then(z=>zam=z,()=>{})}catch(e){}
+  tlac();kresli();scrollTo({top:0,behavior:'smooth'});zvuk();
+}
+function koniec(cely){
+  const h=new Date(),c=h.getHours()+':'+String(h.getMinutes()).padStart(2,'0'),z=p.mletie.length&&p.k!='voda';
+  const n=(p.k=='vyp'?'Preplach':p.k=='voda'?'Nedokončená káva':p.k=='buch'?'Nič, len buchnutie':PLAN[p.k].n)+(z?', '+p.z+(p.z>1?' zrnká':' zrnko'):'');
+  S.hi.unshift([cely?n:'Prerušené: '+PLAN[p.k].n,(cely&&p.mletie.length?'mletie '+p.mletie.map(x=>cis(x,2)).join(' a ')+' s, ':'')+c]);S.hi.length=Math.min(8,S.hi.length);
+  if(!cely)ticho();if(cely&&p.k=='vyp')vyp=true;p=null;bezZamku();uloz();tlac();kresli();
+}
+// ---- Bluetooth: displej je zariadenie, mobil mu 20-krát za sekundu posiela hodnoty senzora (po dvoch v jednom balíku) ----
+const SVC='5a4c4b52-0001-4b61-9a6f-6d6174000001',CHR='5a4c4b52-0002-4b61-9a6f-6d6174000001';
+function stavBt(){$('bt').className=ch?'on':'';$('bt').ariaLabel=ch?'Displej je pripojený, odpojiť':'Pripojiť displej cez Bluetooth'}
+const odpojene=()=>{if(!ch)return;ch=null;stavBt();povedz('Displej sa odpojil')},pripojene=x=>{ch=x;por=0;fr=[];ob=new Obalka();ov=[];pise=false;stavBt();povedz('Displej je pripojený')};
+const hex=v=>Array.from(new Uint8Array(v.buffer),b=>b.toString(16).padStart(2,'0')).join('');
+// v aplikácii robí Bluetooth telefón (mobil/android), sem hlási stav cez kvBt(); v Chrome ide Web Bluetooth
+self.kvBt=(co,text)=>{if(co=='ok')pripojene({posli:async v=>{Kv.posli(hex(v))},odpoj:()=>Kv.odpoj()});else if(co=='koniec')odpojene();else povedz(text)};
+$('bt').onclick=async()=>{
+  if(ch){ch.odpoj();return}
+  if(self.Kv){povedz('Hľadám displej...');Kv.pripoj(SVC,CHR);return}
+  if(!navigator.bluetooth||self!==top){povedz(self!==top?'Tu sa displej pripojiť nedá, použi aplikáciu.':'Tento prehliadač nevie Bluetooth, použi aplikáciu.');return}
+  try{const d=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]}]});d.addEventListener('gattserverdisconnected',odpojene);
+    const c=await(await(await d.gatt.connect()).getPrimaryService(SVC)).getCharacteristic(CHR);pripojene({posli:v=>c.writeValueWithoutResponse(v),odpoj:()=>d.gatt.disconnect()})}
+  catch(e){ch=null;stavBt();if(e.name!='NotFoundError')povedz('Nepodarilo sa pripojiť. Zapni na displeji senzor cez Bluetooth.')}};
+// ---- senzor: telefón meria skutočné chvenie (Hlavna.java), sem chodia hotové hodnoty po 50 ms ----
+const VN=['Ticho','Iné chvenie','Mlynček','Čerpadlo','Piest'],VF=['#5d4f48','#b9aca4','#e9b26a','#8fd0ee','#ff8a70'];let gra=[],vst=new Stav(),mer=null,nahOd=0,sub='',poslG=0;
+self.kvSen=(L,hz)=>{
+  if(!S.rez)return;
+  for(const [m,a,b] of L){const mg=Math.min(6500,m*S.zo),st=vst.daj(mg,a,b);posun({mg,p50:a,ton:b});gra.push([mg,st]);if(gra.length>300)gra.shift();
+    if(mer&&performance.now()>mer.od){mer.v.push(m);if(mer.v.length>=60)zmerane()}
+    $('ss').textContent=VN[st];$('sm').textContent=Math.round(mg)+' mg';$('s50').textContent=Math.round(a*100)+' %';$('sto').textContent=Math.round(b*100)+' %'}
+  $('shz').textContent=Math.round(hz)+(hz>=390?', stačí':hz>=180?', na mletie málo':', málo');
+  if(nahOd)$('nah').textContent='Zastaviť a uložiť  '+Math.floor((performance.now()-nahOd)/60000)+':'+String(Math.floor((performance.now()-nahOd)/1000)%60).padStart(2,'0');
+  if(performance.now()-poslG>90){poslG=performance.now();graf()}
+};
+self.kvSnimac=n=>$('sna').textContent=n;
+self.kvUlozene=(n,t)=>{sub=n;$('pos').disabled=!n;povedz(t)};
+self.kvSpat=()=>{if($('dl').open){$('dl').close();return true}return false};
+function graf(){
+  const c=$('cv'),r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w)return;if(c.width!=Math.round(w*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}
+  const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);const y=m=>h-Math.max(2,Math.min(1,Math.log10(1+m/4)/Math.log10(1+600/4))*(h-4)),b=w/300;   // stupnica je logaritmická, aby bolo vidieť aj piest
+  gra.forEach(([m,s],i)=>{g.fillStyle=VF[s];g.fillRect((300-gra.length+i)*b,y(m),Math.max(1,b+.3),h-y(m))});
+  g.font='600 13px Barlow,sans-serif';for(const m of [14,110]){g.fillStyle='#fff3e455';g.fillRect(0,y(m),w,1);g.fillStyle='#e6cdb4';g.fillText(m+' mg',2,y(m)-4)}
+}
+const silaTxt=()=>{$('szt').textContent='×'+cis(S.zo,2);$('szm').className=mer?'on':'';$('szm').textContent=mer?'Meriam...':'Podľa mletia'};
+function zmerane(){const v=mer.v.sort((a,b)=>a-b),m=v[v.length>>1];mer=null;if(m<8)povedz('Chvenie je príliš slabé. Ťukni, až keď kávovar melie.');else{S.zo=Math.min(20,Math.max(.1,230/m));uloz();povedz('Nastavené, mletie má teraz okolo 230 mg.')}silaTxt()}
+$('szm').onclick=()=>{mer={od:performance.now()+1500,v:[]};silaTxt();povedz('Nechaj telefón ležať, 4 sekundy meriam mletie.')};
+$('sz1').onclick=()=>{S.zo=Math.max(.1,S.zo/1.25);uloz();silaTxt()};$('sz2').onclick=()=>{S.zo=Math.min(20,S.zo*1.25);uloz();silaTxt()};
+function nahraj(on){if(!self.Kv||!!nahOd==on)return;nahOd=on?performance.now():0;$('nah').className='full'+(on?' on':'');if(!on)$('nah').textContent='Nahrať meranie';else povedz('Nahrávam. Teraz spusti kávu.');Kv.nahraj(on)}
+$('nah').onclick=()=>nahraj(!nahOd);$('pos').onclick=()=>sub&&Kv.posliSubor();
+function rezim(){
+  document.body.classList.toggle('sen',!!S.rez);document.querySelectorAll('#rez button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v==S.rez));$('set').style.display=$('zvb').style.display=S.rez?'none':'';
+  gra=[];vst=new Stav();fr=[];mer=null;silaTxt();if(!S.rez)nahraj(false);
+  if(self.Kv)Kv.senzor(!!S.rez);else if(S.rez){$('shz').textContent='len v aplikácii';povedz('Senzor telefónu funguje len v aplikácii.')}
+}
+$('rez').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.v==S.rez)return;if(p){povedz('Najprv nechaj kávu dobehnúť, alebo ju zastav.');return}S.rez=+b.dataset.v;uloz();rezim()};
+let dalsi=performance.now();
+setInterval(()=>{                                        // presné kroky 50 ms, aj keď sa časovač oneskorí
+  const n=performance.now();if(n-dalsi>1000)dalsi=n;
+  for(;dalsi<=n;dalsi+=50){if(ch&&!S.rez)posun(snimka(p,(dalsi-t0)/1000))}
+  if(ch&&!pise&&ov.length){pise=true;ch.posli(ov.shift()).catch(()=>{}).finally(()=>pise=false)}
+  else if(ch&&!pise&&fr.length>=2){const b=fr.splice(0,Math.min(4,fr.length)),v=paket(por,b);por+=b.length;pise=true;ch.posli(v).catch(()=>{}).finally(()=>pise=false)}
+  if(p){if(cas()>=p.spolu)koniec(true);else kresli()}
+},50);
+$('z').onclick=e=>{const b=e.target.closest('button');if(b&&!p){S.z=+b.dataset.z;uloz();tlac();kresli()}};
+$('b').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;b.dataset.k=='stop'?p&&koniec(false):spusti(b.dataset.k)};
+$('zvb').onclick=()=>{S.zv=S.zv?0:1;uloz();tlac();zvuk()};
+$('set').onclick=()=>$('dl').showModal();$('zav').onclick=()=>$('dl').close();$('dl').onclick=e=>{if(e.target==$('dl'))$('dl').close()};
+$('od').oninput=e=>{S.od=+e.target.value;uloz();tlac()};$('ry').onclick=e=>{const b=e.target.closest('button');if(b){S.sk=+b.dataset.v;uloz();tlac()}};
+$('zv').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){$('dl').close();spusti(b.dataset.k)}};
+const obal=()=>document.querySelectorAll('.ob button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v==S.ob));
+document.querySelectorAll('.ob').forEach(e=>e.onclick=e=>{const b=e.target.closest('button');if(!b||p&&!S.rez)return;S.ob=+b.dataset.v;ob=new Obalka();ov=[];fr=[];uloz();obal()});obal();
+tlac();kresli();stavBt();rezim();
+}
+</script></body></html>
