@@ -8,6 +8,6 @@ Aplikácia pre Android na skúšanie displeja Šálkomer, ktorý počíta kávy 
 Aplikácia nemá povolenie na internet a nič nikam neodosiela, len displeju po Bluetooth.
 
 ## Zostavenie
-GitHub Actions pri každej zmene vo vetve `main` zostaví nepodpísaný súbor (Actions, posledný beh, Artifacts). Miestne: `android/zostav.sh <číslo>` s nainštalovaným Android SDK.
+GitHub Actions pri každej zmene vo vetve `main` zostaví nepodpísaný súbor do vetvy `apk`. Miestne: `android/zostav.sh <číslo>` s nainštalovaným Android SDK.
 
 Písmo Barlow je pod licenciou SIL OFL, pozri `pismo/OFL.txt`. Zvuky sú vlastné nahrávky.

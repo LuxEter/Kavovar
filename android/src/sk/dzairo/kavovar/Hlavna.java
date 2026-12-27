@@ -20,6 +20,25 @@ public class Hlavna extends Activity implements SensorEventListener {
   static final String DOMA = "https://kavovar.invalid/";
   WebView w; final Handler h = new Handler(Looper.getMainLooper());
   UUID svc, chr; BluetoothLeScanner sk; ScanCallback sc; BluetoothGatt gatt; BluetoothGattCharacteristic ch; volatile boolean pise; long piseOd; int pokus;
+  // displej drží v tej istej charakteristike nastavenie pre senzor (režim, prah...); telefón ho číta po pripojení a potom každých 15 s
+  final Runnable citaj = new Runnable() { public void run() {
+    BluetoothGatt g = gatt; BluetoothGattCharacteristic c = ch; if (g == null || c == null || (c.getProperties() & BluetoothGattCharacteristic.PROPERTY_READ) == 0) return;
+    boolean ok = false; if (!pise) try { ok = g.readCharacteristic(c); } catch (SecurityException e) { }
+    if (ok) { pise = true; piseOd = SystemClock.elapsedRealtime(); } h.postDelayed(this, ok ? 15000 : 60);
+  } };
+  // naraz ide len jedna operácia Bluetooth, ostatné balíky počkajú v rade v správnom poradí
+  final ArrayDeque<byte[]> rad = new ArrayDeque<>(); final Runnable dalsi = this::posliDalsi;
+  void posliDalsi() {
+    h.removeCallbacks(dalsi); if (ch == null || gatt == null) { rad.clear(); return; } if (rad.isEmpty()) return;
+    if (pise && SystemClock.elapsedRealtime() - piseOd < 500) { h.postDelayed(dalsi, 50); return; }
+    byte[] d = rad.poll(); pise = true; piseOd = SystemClock.elapsedRealtime(); boolean ok;
+    try {
+      if (Build.VERSION.SDK_INT >= 33) ok = gatt.writeCharacteristic(ch, d, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) == BluetoothStatusCodes.SUCCESS;
+      else { ch.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE); ch.setValue(d); ok = gatt.writeCharacteristic(ch); }
+    } catch (SecurityException e) { ok = false; }
+    if (!ok) { pise = false; if (rad.size() < 8) rad.addFirst(d); h.postDelayed(dalsi, 30); }
+  }
+  void nastavenie(byte[] d) { pise = false; h.post(dalsi); StringBuilder s = new StringBuilder(); if (d != null) for (byte x : d) s.append(String.format(Locale.US, "%02x", x)); js("self.kvNast&&kvNast('" + s + "')"); }
   final Runnable nenasiel = () -> { zastavHladanie(); hlas("chyba", "Displej som nenašiel. Je na ňom zapnutý senzor cez Bluetooth?"); };
   final Runnable pomaly = () -> { zavri(); hlas("chyba", "Displej neodpovedá, skús to znova."); };
 
@@ -91,13 +110,7 @@ public class Hlavna extends Activity implements SensorEventListener {
     @JavascriptInterface public void odpoj() { h.post(() -> { zavri(); hlas("koniec", ""); }); }
     @JavascriptInterface public void posli(String x) {
       byte[] d = new byte[x.length() / 2]; for (int i = 0; i < d.length; i++) d[i] = (byte) Integer.parseInt(x.substring(2 * i, 2 * i + 2), 16);
-      h.post(() -> { if (ch == null || gatt == null || (pise && SystemClock.elapsedRealtime() - piseOd < 500)) return;   // predošlý balík ešte neodišiel
-        pise = true; piseOd = SystemClock.elapsedRealtime(); boolean ok;
-        try {
-          if (Build.VERSION.SDK_INT >= 33) ok = gatt.writeCharacteristic(ch, d, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) == BluetoothStatusCodes.SUCCESS;
-          else { ch.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE); ch.setValue(d); ok = gatt.writeCharacteristic(ch); }
-        } catch (SecurityException e) { ok = false; }
-        if (!ok) pise = false; });
+      h.post(() -> { if (ch == null) return; rad.add(d); while (rad.size() > 8) rad.poll(); posliDalsi(); });
     }
   }
 
@@ -124,7 +137,7 @@ public class Hlavna extends Activity implements SensorEventListener {
   @Override protected void onActivityResult(int k, int v, Intent i) { if (k == 2) { if (v == RESULT_OK) zacni(); else hlas("chyba", "Bluetooth je vypnutý."); } }
 
   void zastavHladanie() { h.removeCallbacks(nenasiel); ScanCallback c = sc; sc = null; if (c != null && sk != null) try { sk.stopScan(c); } catch (RuntimeException e) { } }
-  void zavri() { h.removeCallbacks(pomaly); BluetoothGatt g = gatt; gatt = null; ch = null; pise = false; if (g != null) try { g.disconnect(); g.close(); } catch (SecurityException e) { } }
+  void zavri() { h.removeCallbacks(pomaly); h.removeCallbacks(citaj); BluetoothGatt g = gatt; gatt = null; ch = null; pise = false; if (g != null) try { g.disconnect(); g.close(); } catch (SecurityException e) { } }
   void spoj(BluetoothDevice d) {
     h.postDelayed(pomaly, 15000);
     try { gatt = d.connectGatt(this, false, new BluetoothGattCallback() {
@@ -140,8 +153,10 @@ public class Hlavna extends Activity implements SensorEventListener {
         if (g != gatt) return; BluetoothGattService s = g.getService(svc); BluetoothGattCharacteristic c = s == null ? null : s.getCharacteristic(chr);
         if (c == null) { zavri(); hlas("chyba", "Displej je iný, než čakám. Skontroluj jeho verziu."); return; }
         try { g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH); } catch (SecurityException e) { }
-        h.removeCallbacks(pomaly); ch = c; hlas("ok", ""); }); }
-      @Override public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c, int st) { pise = false; }
+        h.removeCallbacks(pomaly); ch = c; hlas("ok", ""); h.postDelayed(citaj, 300); }); }
+      @Override public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic c, int st) { nastavenie(st == BluetoothGatt.GATT_SUCCESS ? c.getValue() : null); }
+      @Override public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] d, int st) { nastavenie(st == BluetoothGatt.GATT_SUCCESS ? d : null); }
+      @Override public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c, int st) { pise = false; h.post(dalsi); }
     }, BluetoothDevice.TRANSPORT_LE); } catch (SecurityException e) { zavri(); hlas("chyba", "Chýba povolenie na Bluetooth."); }
   }
 }

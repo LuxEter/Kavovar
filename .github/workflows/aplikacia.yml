@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -24,9 +24,8 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: bash android/skuska.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: kavovar
-          path: |
-            android/out/Kavovar-nepodpisany.apk
-            android/out/skuska
+      - name: Výsledok do vetvy apk
+        run: |
+          mkdir /tmp/v && cp android/out/Kavovar-nepodpisany.apk /tmp/v/ && cp -r android/out/skuska /tmp/v/ || true
+          cd /tmp/v && git init -q -b apk && git -c user.name=ci -c user.email=ci@localhost add . && git -c user.name=ci -c user.email=ci@localhost commit -qm "aplikacia ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" apk
