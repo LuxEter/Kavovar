@@ -1,0 +1,2 @@
+  AudioPlaybackConfiguration piid:103 deviceId:2 type:AAudio u/pid:10192/2759 state:started attr:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN source=DEFAULT flags=0x0 tags= bundle=null sessionId:-1 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}
+  2 Tracks of which 1 are active
