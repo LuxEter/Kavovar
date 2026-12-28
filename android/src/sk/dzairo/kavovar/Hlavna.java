@@ -39,7 +39,7 @@ public class Hlavna extends Activity implements SensorEventListener {
     if (!ok) { pise = false; if (rad.size() < 8) rad.addFirst(d); h.postDelayed(dalsi, 30); }
   }
   void nastavenie(byte[] d) { pise = false; h.post(dalsi); StringBuilder s = new StringBuilder(); if (d != null) for (byte x : d) s.append(String.format(Locale.US, "%02x", x)); js("self.kvNast&&kvNast('" + s + "')"); }
-  final Runnable tukKon = this::tukHotovo; void tukHotovo() { if (adv != null) ohlas(true); else if (ch != null) { rad.add(sprava(true)); posliDalsi(); } }
+  final Runnable nenasiel = () -> { zastavHladanie(); hlas("chyba", iny ? "Displej používa iný senzor. Na displeji daj Senzor, Vyhľadať." : "Displej som nenašiel. Je na ňom zapnutý bezdrôtový senzor?"); };
 
   // ---- výber senzora: telefón sa ohlasuje svojím číslom, displej si ho vyberie a až potom sa telefón pripojí ----
   boolean iny, chceBt; byte[] cislo; int advN; long tukDo; AdvertiseCallback adv; BluetoothLeAdvertiser vys;
@@ -59,7 +59,7 @@ public class Hlavna extends Activity implements SensorEventListener {
       adv = new AdvertiseCallback() { }; vys.startAdvertising(new AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY).setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM).setConnectable(false).build(), new AdvertiseData.Builder().addManufacturerData(0xFFFF, sprava(false)).build(), adv);
     } catch (RuntimeException e) { adv = null; }
   }
-  final Runnable tukKon = () -> { if (adv != null) ohlas(true); else if (ch != null) { rad.add(sprava(true)); posliDalsi(); } };
+  final Runnable tukKon = this::tukHotovo; void tukHotovo() { if (adv != null) ohlas(true); else if (ch != null) { rad.add(sprava(true)); posliDalsi(); } }
   void tukni() {                                            // trikrát ťukol: 4 s o tom hovorí displeju
     tukDo = SystemClock.elapsedRealtime() + 4000; h.removeCallbacks(tukKon); h.postDelayed(tukKon, 4100); if (ch != null) { rad.add(sprava(true)); posliDalsi(); } else if (adv != null) ohlas(true); js("self.kvTuk&&kvTuk(" + (ch != null || adv != null) + ")");
   }
