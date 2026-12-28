@@ -70,6 +70,7 @@ h2{font-size:18px;margin:6px 0 0;line-height:1.2}ul{list-style:none;margin:0;pad
 <div class="r">Displeju posiela</div><div class="tri ob"><button data-v="2">Čo si vyžiada</button><button data-v="1">Obálku</button><button data-v="0">Podrobne</button></div><p class="rad obt"></p>
 <button class="full" id="nah">Nahrať meranie</button><button class="full dr" id="pos" disabled>Poslať meranie</button>
 <p class="rad">Polož telefón na kávovar, vypni vibrovanie a pri meraní sa ho nedotýkaj. Displej dostáva to isté, čo vidíš tu.</p></div>
+<button class="full" id="tuk" style="margin-top:0" hidden>Ťuknúť trikrát na senzor</button><p class="rad" id="tukt" hidden></p>
 </main>
 <style>
 dialog{border:0;padding:20px 18px 24px;background:var(--bg);color:var(--ink);width:100%;max-width:560px;margin:auto auto 0;border-radius:24px 24px 0 0;max-height:88vh;overflow:auto}dialog::backdrop{background:#0009}
@@ -227,6 +228,9 @@ self.kvSen=(L,hz)=>{
   if(performance.now()-poslG>90){poslG=performance.now();graf()}
 };
 self.kvNast=h=>{const b=h.match(/../g)?.map(x=>parseInt(x,16));if(!b||b.length!=5||b[0]!=193||b[1]>1)return;if(zd!==b[1]){zd=b[1];if(S.om==2){ob=new Obalka();ov=[];fr=[]}obal()}};
+// výber senzora na displeji: tri ťuknutia na telefón, alebo toto tlačidlo
+self.kvTuk=ok=>povedz(ok?'Tri ťuknutia, displej ma teraz zvýrazní.':'Najprv ťukni hore na Displej.');
+if(self.Kv&&Kv.tukni){$('tuk').hidden=$('tukt').hidden=false;$('tuk').onclick=()=>Kv.tukni();$('tukt').textContent='Tento telefón je pre displej Senzor '+Kv.cislo()+'. V režime Senzor stačí doň trikrát ťuknúť prstom.'}
 self.kvSnimac=n=>$('sna').textContent=n;
 self.kvUlozene=(n,t)=>{sub=n;$('pos').disabled=!n;povedz(t)};
 self.kvSpat=()=>{if($('dl').open){$('dl').close();return true}return false};
