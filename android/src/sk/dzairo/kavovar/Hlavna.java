@@ -39,10 +39,10 @@ public class Hlavna extends Activity implements SensorEventListener {
     if (!ok) { pise = false; if (rad.size() < 8) rad.addFirst(d); h.postDelayed(dalsi, 30); }
   }
   void nastavenie(byte[] d) { pise = false; h.post(dalsi); StringBuilder s = new StringBuilder(); if (d != null) for (byte x : d) s.append(String.format(Locale.US, "%02x", x)); js("self.kvNast&&kvNast('" + s + "')"); }
-  final Runnable nenasiel = () -> { zastavHladanie(); hlas("chyba", iny ? "Displej používa iný senzor. Na displeji daj Senzor, Vyhľadať." : "Displej som nenašiel. Je na ňom zapnutý bezdrôtový senzor?"); };
+  boolean iny; final Runnable nenasiel = () -> { zastavHladanie(); hlas("chyba", iny ? "Displej používa iný senzor. Na displeji daj Senzor, Vyhľadať." : "Displej som nenašiel. Je na ňom zapnutý bezdrôtový senzor?"); };
 
   // ---- výber senzora: telefón sa ohlasuje svojím číslom, displej si ho vyberie a až potom sa telefón pripojí ----
-  boolean iny, chceBt; byte[] cislo; int advN; long tukDo; AdvertiseCallback adv; BluetoothLeAdvertiser vys;
+  boolean chceBt; byte[] cislo; int advN; long tukDo; AdvertiseCallback adv; BluetoothLeAdvertiser vys;
   byte[] id() {
     if (cislo == null) { SharedPreferences p = getSharedPreferences("senzor", 0); long v = p.getLong("id", 0); if (v == 0) { v = 1 + (new java.security.SecureRandom().nextInt() & 0xffffffffL); p.edit().putLong("id", v).apply(); } cislo = new byte[]{(byte) (v >> 24), (byte) (v >> 16), (byte) (v >> 8), (byte) v}; }
     return cislo;
