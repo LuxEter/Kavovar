@@ -39,7 +39,7 @@ public class Hlavna extends Activity implements SensorEventListener {
     if (!ok) { pise = false; if (rad.size() < 8) rad.addFirst(d); h.postDelayed(dalsi, 30); }
   }
   void nastavenie(byte[] d) { pise = false; h.post(dalsi); StringBuilder s = new StringBuilder(); if (d != null) for (byte x : d) s.append(String.format(Locale.US, "%02x", x)); js("self.kvNast&&kvNast('" + s + "')"); }
-  final Runnable nenasiel = () -> { zastavHladanie(); hlas("chyba", iny ? "Displej používa iný senzor. Na displeji daj Senzor, Vyhľadať." : "Displej som nenašiel. Je na ňom zapnutý bezdrôtový senzor?"); };
+  final Runnable tukKon = this::tukHotovo; void tukHotovo() { if (adv != null) ohlas(true); else if (ch != null) { rad.add(sprava(true)); posliDalsi(); } }
 
   // ---- výber senzora: telefón sa ohlasuje svojím číslom, displej si ho vyberie a až potom sa telefón pripojí ----
   boolean iny, chceBt; byte[] cislo; int advN; long tukDo; AdvertiseCallback adv; BluetoothLeAdvertiser vys;
